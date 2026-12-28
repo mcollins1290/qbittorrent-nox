@@ -65,11 +65,15 @@ PREFIX="${PREFIX:-$OUT/${TARGET_TRIPLE}}"
 ARTIFACTS_DIR="${ARTIFACTS_DIR:-$TOP/artifacts}"
 PINS_FILE="${PINS_FILE:-$TOP/dependency-pins.env}"
 
-DEPLOY_HOST="${DEPLOY_HOST:-mc-rpi2.duckdns.org}"
-DEPLOY_DIR="${DEPLOY_DIR:-/usr/local/bin}"
-DEPLOY_METADATA_DIR="${DEPLOY_METADATA_DIR:-/usr/local/share/qbittorrent-nox}"
+# Deploys go through an unprivileged account that can only write to a staging
+# directory. The root-owned installer on the Pi validates the staged files, installs
+# them under /usr/local, restarts qbittorrent-nox.service and rolls back on failure.
+DEPLOY_HOST="${DEPLOY_HOST:-qbt-deploy@mc-rpi2.duckdns.org}"
+DEPLOY_DIR="${DEPLOY_DIR:-/var/lib/qbt-deploy/staging}"
+DEPLOY_METADATA_DIR="${DEPLOY_METADATA_DIR:-/var/lib/qbt-deploy/staging}"
+# Used in messages only: the installer always restarts qbittorrent-nox.service.
 DEPLOY_SERVICE="${DEPLOY_SERVICE:-qbittorrent-nox.service}"
-DEPLOY_RESTART_CMD="${DEPLOY_RESTART_CMD:-systemctl restart ${DEPLOY_SERVICE}}"
+DEPLOY_RESTART_CMD="${DEPLOY_RESTART_CMD:-sudo -n /usr/local/sbin/qbt-deploy-install}"
 REMOTE_TEST_PARENT="${REMOTE_TEST_PARENT:-/var/tmp}"
 REMOTE_TEST_SKIP="${REMOTE_TEST_SKIP:-testutilscompare}"
 
@@ -276,12 +280,13 @@ Environment:
                          Also confirms --prune-stale deletion prompts
   SKIP_EXISTING=0       Rebuild prerequisites instead of skipping current stamps
   TRUST_UNSTAMPED_DEPS=1 Treat existing unstamped prerequisite files as reusable
-  DEPLOY_HOST=host      SSH host for deployment (default: mc-rpi2.duckdns.org)
-  DEPLOY_DIR=path       Remote install directory (default: /usr/local/bin)
+  DEPLOY_HOST=host      SSH host for deployment (default: qbt-deploy@mc-rpi2.duckdns.org)
+  DEPLOY_DIR=path       Remote upload directory (default: /var/lib/qbt-deploy/staging)
   DEPLOY_METADATA_DIR=path
-                        Remote metadata directory (default: /usr/local/share/qbittorrent-nox)
-  DEPLOY_SERVICE=name   Remote systemd service to restart (default: qbittorrent-nox.service)
-  DEPLOY_RESTART_CMD=cmd Remote restart command (default: systemctl restart DEPLOY_SERVICE)
+                        Remote metadata upload directory (default: /var/lib/qbt-deploy/staging)
+  DEPLOY_SERVICE=name   Service name shown in messages (default: qbittorrent-nox.service)
+  DEPLOY_RESTART_CMD=cmd Remote install and restart command
+                        (default: sudo -n /usr/local/sbin/qbt-deploy-install)
   REMOTE_TEST_PARENT=path Remote parent directory for test runs (default: /var/tmp)
   REMOTE_TEST_SKIP=list Space-separated remote tests to skip (default: testutilscompare)
 EOF
